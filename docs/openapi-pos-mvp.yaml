@@ -1783,6 +1783,18 @@ paths:
         kategori bertanda `source: category`). `modifier_excluded` = baris berbentuk sama dengan `modifier_links` (aturan grup ikut) untuk grup yang masih
         diwarisi kategori tetapi dilepas item ini (kosong bila tidak ada); pengecualian yang grupnya sudah tidak ada di
         kategori tidak ditampilkan.
+
+        095: `stock_outlet` OPT-IN (formulir Ubah Produk Aplikasi Manajemen). Bila outlet itu boleh dilihat pengguna, tiap
+        varian membawa `outlet_stock` terisi (tersedia, atau porsi menu beresep) ditambah `outlet_on_hand` (saldo FISIK di
+        outlet itu, 0 bila belum ada baris; dasar koreksi stok) dan `outlet_held` (ditahan tab terbuka, 093). Outlet yang
+        tidak boleh dilihat diabaikan tanpa galat (aturan sama dengan `GET /variants/lookup`). Tanpa parameter respons tidak
+        berubah.
+      parameters:
+        - name: stock_outlet
+          in: query
+          required: false
+          schema: { type: integer }
+          description: "095 — id outlet untuk angka stok varian. Diabaikan bila outlet tidak boleh dilihat pengguna."
       responses:
         '200':
           description: Berhasil
@@ -8798,6 +8810,8 @@ components:
         current_stock: { type: integer, readOnly: true }
         outlet_price: { type: string, nullable: true, readOnly: true, example: "9000.00", description: "045 — harga khusus di outlet yang berlaku; null = mengikuti sell_price. Layar kasir menampilkan outlet_price bila ada." }
         outlet_stock: { type: integer, nullable: true, readOnly: true, description: "045 — saldo di outlet pemesanan; hanya terisi untuk `pos=1`. Layar kasir menampilkan outlet_stock bila ada, selain itu current_stock. 092 — untuk varian beresep (`stock_basis: recipe`) nilainya STOK MENU dari bahan resep (null bila tak ada bahan pembatas aktif)." }
+        outlet_on_hand: { type: integer, readOnly: true, description: "095 — saldo FISIK varian di outlet `stock_outlet` (0 bila belum ada baris). Hanya ada pada `GET /products/{id}?stock_outlet=` yang sah. Dasar koreksi stok, bukan `outlet_stock`." }
+        outlet_held: { type: integer, readOnly: true, description: "095 — jumlah yang ditahan tab terbuka (produk bahan resep, 093); 0 untuk varian lain. Hanya ada bersama `outlet_on_hand`." }
         track_stock: { type: boolean, readOnly: true, description: "028 — false untuk hidangan made-to-order (tanpa stok fisik); layar kasir tidak menampilkan angka stok untuknya. 087 US6 — pada payload POS (`pos=1`) dan `GET /variants/lookup` nilainya EFEKTIF: false juga untuk produk ber-`stock_source: modifier`. 092 — untuk varian beresep: true bila ada bahan pembatas aktif (angka = `outlet_stock`), false bila tak ada." }
         stock_tracked: { type: boolean, readOnly: true, description: "087 US6 — pelacakan efektif (track_stock DAN produk bersumber `variant`). Payload pengelolaan: track_stock tetap mentah." }
         stock_basis: { type: string, enum: [variant, recipe], readOnly: true, description: "092 — `recipe` = varian punya resep aktif: stok menu DIHITUNG SERVER dari bahan resep (kapasitas bahan terendah di outlet pemesanan dikurangi bahan yang ditahan tab terbuka) dan dikirim lewat `outlet_stock`/`track_stock` di atas; `current_stock` (stok varian mentah) diabaikan. `variant` = perilaku lama." }

@@ -69,6 +69,16 @@ import kotlinx.serialization.Serializable
     @SerialName("sell_price") val sellPrice: String = "0.00",
     @SerialName("outlet_price") val outletPrice: String? = null,
     @Serializable(with = FlexIntSerializer::class) @SerialName("outlet_stock") val outletStock: Int? = null,
+    /**
+     * 095 — hanya pada `GET /products/{id}?stock_outlet=`: saldo FISIK di outlet itu (dasar koreksi) dan jumlah yang
+     * ditahan tab terbuka. `null` = server tidak mengirimnya (server lama / outlet ditolak) → stok "tidak diketahui".
+     */
+    @Serializable(with = FlexIntSerializer::class) @SerialName("outlet_on_hand") val outletOnHand: Int? = null,
+    @Serializable(with = FlexIntSerializer::class) @SerialName("outlet_held") val outletHeld: Int? = 0,
+    /** 092 — `recipe` = stok menu dihitung server dari bahan resep (baca-saja di formulir). */
+    @SerialName("stock_basis") val stockBasis: String = "variant",
+    /** 087 — nilai EFEKTIF `tracksOwnStock()`; `track_stock` di payload pengelolaan tetap mentah. */
+    @SerialName("stock_tracked") val stockTracked: Boolean = true,
     @Serializable(with = FlexIntSerializer::class) @SerialName("low_stock_alert") val lowStockAlert: Int? = null,
     @SerialName("is_active") val isActive: Boolean = true,
     @SerialName("bom_complete") val bomComplete: Boolean = false,

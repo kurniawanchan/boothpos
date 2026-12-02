@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Storage;
 
 class ProductVariantResource extends JsonResource
 {
+    /** 095 — atribut permintaan yang dipasang `ProductController::show()` bila `stock_outlet` sah. */
+    public const EDITOR_STOCK = 'stock_outlet_editor';
+
     /** Saldo outlet pemesanan dikurangi tahanan varian (aturan tunggal di MenuStockService); null bila tak ada outlet pemesanan. */
     private function ingredientAwareStock(Request $request): ?int
     {
@@ -43,6 +46,13 @@ class ProductVariantResource extends JsonResource
             // 093 — varian produk bahan: saldo dikurangi bahan yang DITAHAN tab terbuka (resep menu lain), supaya kasir tidak
             // menjual langsung yang sudah dijanjikan. Varian di luar resep: persis seperti sebelumnya (held = 0).
             'outlet_stock' => $recipeDriven ? ($menuStock['portions'] ?? null) : $this->ingredientAwareStock($request),
+            // 095 — hanya untuk detail ber-`stock_outlet` (formulir Ubah Aplikasi Manajemen). Dasar koreksi = saldo FISIK,
+            // bukan `outlet_stock` (tersedia = fisik − ditahan): hitung fisik "ada 50" pada saldo 50 dengan 5 ditahan
+            // tidak boleh menghasilkan +5. Tahanan dikirim terpisah karena klien tidak menghitung angka (094).
+            $this->mergeWhen($request->attributes->get(self::EDITOR_STOCK) === true, fn () => [
+                'outlet_on_hand' => app(\App\Support\OutletPriceBook::class)->orderingStockOrNull((int) $this->id) ?? 0,
+                'outlet_held' => app(\App\Services\MenuStockService::class)->ingredientHeldForRequest($request, (int) $this->id),
+            ]),
             'low_stock_alert' => $this->low_stock_alert,
             'is_low_stock' => $this->isLowStock(),
             'is_active' => $this->is_active,

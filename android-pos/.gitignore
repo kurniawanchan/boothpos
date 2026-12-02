@@ -16,3 +16,5 @@ keystore.properties
 
 # Berkas OS
 .DS_Store
+# 095 — kunci privat tidak boleh masuk repo
+*.pem

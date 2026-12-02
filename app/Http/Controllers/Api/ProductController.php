@@ -215,6 +215,14 @@ class ProductController extends Controller
     {
         $this->authorize('view', $product);
 
+        // 095 — `stock_outlet` OPT-IN (Konstitusi V): formulir Ubah Produk Aplikasi Manajemen butuh saldo outlet terpilih.
+        // BUG YANG DITEMUKAN & DIPERBAIKI: detail ini tidak pernah memasang outlet stok, jadi `outlet_stock` selalu null;
+        // formulir menganggap stok asal 0 dan koreksi (selisih) menggandakan stok. Tanpa parameter, respons tidak berubah.
+        if (($stockOutlet = $this->stockOutletFrom($request)) !== null) {
+            app(\App\Support\OutletPriceBook::class)->useOrderingOutlet($stockOutlet);
+            $request->attributes->set(ProductVariantResource::EDITOR_STOCK, true);
+        }
+
         // json_decode(json_encode()) = mengurai resource bersarang persis seperti yang dilihat klien (tanpa pembungkus 'data').
         $payload = json_decode(json_encode(new ProductResource($product->load(['homeOutlet', 'category', 'outletItemSettings.outlet', ...$this->variantRelations($request)]))), true);
 
@@ -271,6 +279,20 @@ class ProductController extends Controller
      *
      * @return array<int, string>
      */
+    /**
+     * 095 — satu aturan `stock_outlet` untuk `GET /variants/lookup` dan `GET /products/{id}`: hanya outlet yang boleh
+     * dilihat pengguna; selain itu diabaikan (null), sehingga saldo outlet lain tidak pernah bocor.
+     */
+    private function stockOutletFrom(Request $request): ?int
+    {
+        if (! $request->filled('stock_outlet')) {
+            return null;
+        }
+        $id = $request->integer('stock_outlet');
+
+        return app(\App\Support\OutletContext::class)->isPermitted($id) ? $id : null;
+    }
+
     private function variantRelations(Request $request): array
     {
         return $request->user()?->canAccessMenu('products') ? ['variants.bomLines.material'] : ['variants'];
@@ -629,7 +651,7 @@ class ProductController extends Controller
         // 045 Stage 4 — `pos=1`: sama dengan daftar POS (outlet shift; item yang tidak dibawa tidak muncul; harga outlet).
         $orderingOutlet = $request->boolean('pos') ? app(\App\Support\OutletContext::class)->orderingId() : null;
         // 045 Stage 5 — `stock_outlet` (layar Stok): saldo di outlet itu (harus boleh dilihat) tanpa memfilter menu.
-        $stockOutlet = $request->filled('stock_outlet') && app(\App\Support\OutletContext::class)->isPermitted($request->integer('stock_outlet')) ? $request->integer('stock_outlet') : null;
+        $stockOutlet = $this->stockOutletFrom($request);
         app(\App\Support\OutletPriceBook::class)->useOrderingOutlet($orderingOutlet ?? $stockOutlet);
         $notCarriedHere = app(\App\Services\OutletMenuService::class)->notCarriedProductIds($orderingOutlet);
 

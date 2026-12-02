@@ -161,7 +161,8 @@ interface ManagerApi {
         @Query("per_page") perPage: Int = 15,
     ): ProductPage
     @NoOutletHeader @GET("products/summary") suspend fun productSummary(@Query("outlet_id[]") outletIds: List<Long>): ProductSummaryDto
-    @GET("products/{id}") suspend fun product(@Path("id") id: Long): ProductDetailDto
+    /** 095 — `stock_outlet` = outlet terpilih: varian membawa `outlet_stock`, `outlet_on_hand`, `outlet_held`. */
+    @GET("products/{id}") suspend fun product(@Path("id") id: Long, @Query("stock_outlet") stockOutlet: Long? = null): ProductDetailDto
     @GET("products/{id}/price-history") suspend fun priceHistory(@Path("id") id: Long, @Query("page") page: Int = 1): Paged<PriceHistoryDto>
     @POST("products") suspend fun createProduct(@Body body: ProductBody): ProductSavedDto
     @PUT("products/{id}") suspend fun updateProduct(@Path("id") id: Long, @Body body: ProductBody): ProductSavedDto
