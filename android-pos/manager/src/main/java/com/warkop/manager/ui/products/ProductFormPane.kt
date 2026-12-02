@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -34,6 +35,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowWidthSizeClass
 import com.warkop.manager.domain.ProductForm
+import com.warkop.manager.domain.StockRow
+import com.warkop.manager.domain.VariantDisplay
 import com.warkop.manager.ui.components.Choice
 import com.warkop.manager.ui.components.FormMessage
 import com.warkop.manager.ui.components.IntInput
@@ -126,24 +129,31 @@ private fun VariantSection(vm: ProductFormViewModel, canSeeCost: Boolean, openPr
     val s by vm.status.collectAsState()
     val multi by vm.multi.collectAsState()
     Section("Varian & harga") {
-        f.variants.forEachIndexed { i, r ->
+        // 095 — varian tersimpan yang nonaktif = baris ringkas; detail baru tampil setelah Aktifkan (VariantDisplay).
+        VariantDisplay.of(f, s).forEach { view ->
+            val i = view.index
+            val r = f.variants[i]
             if (i > 0) HorizontalDivider()
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Varian ${i + 1}${if (!r.isActive) " · nonaktif" else ""}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(view.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
+                    if (!r.isActive) Muted(" · nonaktif")
+                    Spacer(Modifier.weight(1f))
                     if (r.isActive && (r.id != null || f.variants.size > 1)) IconButton(onClick = { vm.removeVariant(r.key) }) { Icon(Icons.Outlined.Close, if (r.id != null) "Nonaktifkan varian" else "Hapus baris") }
                     if (!r.isActive) TextButton(onClick = { vm.editVariant(r.key) { it.copy(isActive = true) } }) { Text("Aktifkan") }
                 }
-                TextInput("Nama varian", r.name, { v -> vm.editVariant(r.key) { it.copy(name = v) } }, s.error("variants.$i.variant_name"), maxLength = ProductForm.VARIANT_NAME_MAX, helper = if (f.variants.size == 1) "Kosong = \"Standard\"" else null)
-                MoneyInput("Harga jual", r.sellPrice, { v -> vm.editVariant(r.key) { it.copy(sellPrice = v) } }, s.error("variants.$i.sell_price"))
-                if (canSeeCost || !f.editing) MoneyInput(
-                    "Harga modal", r.costPrice, { v -> vm.editVariant(r.key) { it.copy(costPrice = v) } }, s.error("variants.$i.cost_price"),
-                    enabled = !r.bomComplete, helper = if (r.bomComplete) "Mengikuti BOM/resep lengkap — tidak bisa diubah manual." else null,
-                )
-                IntInput("Ambang stok menipis", r.lowStockAlert, { v -> vm.editVariant(r.key) { it.copy(lowStockAlert = v) } }, s.error("variants.$i.low_stock_alert"))
-                if (f.stockSource != "modifier") SwitchRow("Lacak stok", r.trackStock, { v -> vm.editVariant(r.key) { it.copy(trackStock = v) } })
-                PhotoPicker(r.photo?.let(Uri::parse), hasCurrent = r.id != null, onPicked = { uri -> vm.editVariant(r.key) { it.copy(photo = uri?.toString()) } }, error = s.error("variants.$i.image"))
-                if (multi && r.id != null) OutlinedButton(onClick = { openPrices(r.id) }) { Text("Harga per outlet") }
+                if (view.showDetail) {
+                    TextInput("Nama varian", r.name, { v -> vm.editVariant(r.key) { it.copy(name = v) } }, s.error("variants.$i.variant_name"), maxLength = ProductForm.VARIANT_NAME_MAX, helper = if (f.variants.size == 1) "Kosong = \"Standard\"" else null)
+                    MoneyInput("Harga jual", r.sellPrice, { v -> vm.editVariant(r.key) { it.copy(sellPrice = v) } }, s.error("variants.$i.sell_price"))
+                    if (canSeeCost || !f.editing) MoneyInput(
+                        "Harga modal", r.costPrice, { v -> vm.editVariant(r.key) { it.copy(costPrice = v) } }, s.error("variants.$i.cost_price"),
+                        enabled = !r.bomComplete, helper = if (r.bomComplete) "Mengikuti BOM/resep lengkap — tidak bisa diubah manual." else null,
+                    )
+                    IntInput("Ambang stok menipis", r.lowStockAlert, { v -> vm.editVariant(r.key) { it.copy(lowStockAlert = v) } }, s.error("variants.$i.low_stock_alert"))
+                    if (f.stockSource != "modifier") SwitchRow("Lacak stok", r.trackStock, { v -> vm.editVariant(r.key) { it.copy(trackStock = v) } })
+                    PhotoPicker(r.photo?.let(Uri::parse), hasCurrent = r.id != null, onPicked = { uri -> vm.editVariant(r.key) { it.copy(photo = uri?.toString()) } }, error = s.error("variants.$i.image"))
+                    if (multi && r.id != null) OutlinedButton(onClick = { openPrices(r.id) }) { Text("Harga per outlet") }
+                }
             }
         }
         OutlinedButton(onClick = vm::addVariant) { Text("+ Tambah varian") }
@@ -154,22 +164,47 @@ private fun VariantSection(vm: ProductFormViewModel, canSeeCost: Boolean, openPr
 private fun StockSection(vm: ProductFormViewModel) {
     val f by vm.form.value.collectAsState()
     val s by vm.status.collectAsState()
+    val stockLoading by vm.stockLoading.collectAsState()
     if (f.stockSource == "modifier") {
         Section("Stok") { Muted("Sumber stok Modifier: stok varian tidak dilacak, bahan dipotong dari pilihan modifier.") }
         return
     }
     Section("Stok di outlet terpilih") {
+        val rows = VariantDisplay.of(f, s).filter { it.stockRow != null }
+        if (rows.isEmpty()) {
+            Muted("Tidak ada varian aktif yang melacak stok.")
+            return@Section
+        }
         Muted(if (f.editing) "Ubah angka stok untuk mengoreksi; alasan wajib bila ada yang berubah." else "Stok awal (opsional). Dicatat dengan alasan \"${ProductForm.OPENING_REASON}\".")
-        f.variants.forEachIndexed { i, r ->
-            if (!r.trackStock) return@forEachIndexed
+        rows.forEach { view ->
+            val r = f.variants[view.index]
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(r.name.ifBlank { "Varian ${i + 1}" }, modifier = Modifier.weight(1f))
-                Box(Modifier.weight(1f)) { IntInput("Stok", r.currentStock, { v -> vm.editVariant(r.key) { it.copy(currentStock = v) } }, helper = if (r.originalStock.isNotEmpty()) "sebelumnya ${r.originalStock}" else null) }
+                Text(view.title, modifier = Modifier.weight(1f))
+                Box(Modifier.weight(1f)) {
+                    when (val row = view.stockRow) {
+                        is StockRow.Editable -> IntInput(
+                            "Stok", r.currentStock, { v -> vm.editVariant(r.key) { it.copy(currentStock = v) } }, signed = true,
+                            helper = stockHelper(f.editing, row),
+                        )
+                        StockRow.Unavailable -> Column {
+                            IntInput("Stok", "", {}, enabled = false, helper = "Stok tidak dapat dimuat")
+                            TextButton(onClick = vm::reloadStock, enabled = !stockLoading) { Text(if (stockLoading) "Memuat…" else "Muat ulang") }
+                        }
+                        is StockRow.RecipeReadOnly -> Muted(if (row.portions.isBlank()) "Tanpa batas bahan · dihitung dari bahan resep" else "${row.portions} porsi · dihitung dari bahan resep")
+                        null -> Unit
+                    }
+                }
             }
         }
         if (f.editing && !f.createdHere && f.stockChanged) TextInput("Alasan perubahan stok", f.stockReason, { v -> vm.edit { it.copy(stockReason = v) } }, s.error("stock_adjustment_reason"), maxLength = 255)
     }
 }
+
+/** "sebelumnya N" hanya saat Ubah (saat Tambah dasar selalu kosong/0); tahanan 093 disebut supaya hitung fisik tidak keliru. */
+private fun stockHelper(editing: Boolean, row: StockRow.Editable): String? = listOfNotNull(
+    if (editing && row.base.isNotEmpty()) "sebelumnya ${row.base}" else null,
+    if (row.held > 0) "${row.held} ditahan pesanan terbuka" else null,
+).joinToString(" · ").ifEmpty { null }
 
 /** 094 / T067 — harga per outlet satu varian. Kosong = ikut harga dasar. */
 @Composable

@@ -21,6 +21,7 @@ class ProductSaveOrchestratorTest {
         val fail = mutableSetOf<String>()
         var nextVariantId = 100L
         var adjusted: AdjustBody? = null
+        val variantBodies = mutableMapOf<Long, VariantBody>()
 
         private fun call(name: String) { calls += name; if (name in fail) throw ApiError.Network() }
 
@@ -30,7 +31,7 @@ class ProductSaveOrchestratorTest {
         }
         override suspend fun update(id: Long, body: ProductBody) = ProductSavedDto(id).also { call("update") }
         override suspend fun createVariant(productId: Long, body: VariantBody) = ProductVariantDto(nextVariantId++).also { call("createVariant") }
-        override suspend fun updateVariant(id: Long, body: VariantBody) = call("updateVariant:$id")
+        override suspend fun updateVariant(id: Long, body: VariantBody) { variantBodies[id] = body; call("updateVariant:$id") }
         override suspend fun productImage(id: Long, uri: String) = call("productImage")
         override suspend fun variantImage(id: Long, uri: String) = call("variantImage:$id")
         override suspend fun adjust(body: AdjustBody) { call("adjust"); adjusted = body }
@@ -104,6 +105,19 @@ class ProductSaveOrchestratorTest {
         val changed = first.form.copy(variants = first.form.variants.map { if (it.key == "b") it.copy(sellPrice = "21000") else it })
         orch.save(changed)
         assertEquals(listOf("updateVariant:101"), api.calls)
+    }
+
+    @Test fun `095 FR-014 - varian nonaktif yang tidak disentuh dikirim dengan nilai tersimpannya dan tanpa koreksi stok`() = runBlocking {
+        val hidden = VariantRow(key = "b", id = 101, name = "Dingin", sellPrice = "20000", costPrice = "9000", lowStockAlert = "4", isActive = false, originalStock = "5", currentStock = "5")
+        val edit = ProductForm(
+            id = 7, outletIds = setOf(3), homeOutletId = 3, categoryId = 1, name = "Kopi", stockReason = "opname",
+            variants = listOf(VariantRow(key = "a", id = 100, name = "Panas", sellPrice = "18000", originalStock = "12", currentStock = "10"), hidden),
+        )
+        val out = orch.save(edit)
+        assertTrue(out.ok)
+        assertEquals(VariantBody(variantName = "Dingin", costPrice = "9000.00", sellPrice = "20000.00", lowStockAlert = 4, isActive = false, trackStock = true), api.variantBodies[101])
+        assertEquals(listOf(100L to -2), api.adjusted!!.items.map { it.variantId to it.qtyChange }) // varian nonaktif tidak ikut
+        assertEquals(hidden, out.form.variants[1])
     }
 
     @Test fun `stock_source modifier - tidak ada koreksi stok`() = runBlocking {

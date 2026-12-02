@@ -79,6 +79,8 @@ class ProductsViewModel(
 class ProductDetailViewModel(
     private val repo: ProductRepository,
     private val productId: Long,
+    /** 095 — outlet sesi: baris varian menampilkan "stok N" outlet ini (`stock_outlet`). */
+    private val outletId: Long,
     private val onSessionError: (ApiError) -> Boolean = { false },
 ) : ViewModel() {
     private val _detail = MutableStateFlow<Load<ProductDetailDto>>(Load.Loading)
@@ -95,7 +97,7 @@ class ProductDetailViewModel(
         viewModelScope.launch {
             val before = _detail.value
             if (before is Load.Ready) _detail.value = before.copy(refreshing = true)
-            _detail.value = try { Load.Ready(repo.detail(productId)) } catch (e: ApiError) {
+            _detail.value = try { Load.Ready(repo.detail(productId, outletId)) } catch (e: ApiError) {
                 if (onSessionError(e)) return@launch
                 if (before is Load.Ready) before.copy(refreshing = false) else Load.Failed(e.message)
             }
@@ -141,6 +143,9 @@ class ProductFormViewModel(
     val warnings: StateFlow<List<String>> = _warnings.asStateFlow()
     private val _loading = MutableStateFlow(productId != null && !form.restored)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
+    // Dideklarasikan SEBELUM init: init memanggil reloadStock() untuk formulir yang dipulihkan.
+    private val _stockLoading = MutableStateFlow(false)
+    val stockLoading: StateFlow<Boolean> = _stockLoading.asStateFlow()
 
     private val _categories = MutableStateFlow<List<CategoryDto>>(emptyList())
     val categories: StateFlow<List<CategoryDto>> = _categories.asStateFlow()
@@ -156,10 +161,25 @@ class ProductFormViewModel(
         viewModelScope.launch { _stations.value = runCatching { repo.stations() }.getOrDefault(emptyList()) }
         viewModelScope.launch { runCatching { repo.outlets() }.onSuccess { (o, m) -> _outlets.value = o; _multi.value = m } }
         if (_loading.value && productId != null) viewModelScope.launch {
-            try { form.set(ProductFormMapping.fromDetail(repo.detail(productId), outletId)) } catch (e: ApiError) {
+            try { form.set(ProductFormMapping.fromDetail(repo.detail(productId, outletId), outletId)) } catch (e: ApiError) {
                 if (!onSessionError(e)) _status.value = FormStatus(message = e.message)
             }
             _loading.value = false
+        }
+        // 095 D5 — formulir Ubah yang dipulihkan: angka stok bisa sudah basi (penjualan, layar Stok). Hanya stok diperbarui.
+        if (form.restored && productId != null) reloadStock()
+    }
+
+    /** 095 — muat ulang angka stok saja (tombol "Muat ulang" pada baris yang stoknya gagal dimuat, dan saat dipulihkan). */
+    fun reloadStock() {
+        val id = productId ?: return
+        if (_stockLoading.value) return
+        _stockLoading.value = true
+        viewModelScope.launch {
+            try { form.set(ProductFormMapping.refreshStock(form.current, repo.detail(id, outletId))) } catch (e: ApiError) {
+                if (!onSessionError(e)) _status.value = _status.value.copy(message = "Stok tidak dapat dimuat: ${e.message}")
+            }
+            _stockLoading.value = false
         }
     }
 

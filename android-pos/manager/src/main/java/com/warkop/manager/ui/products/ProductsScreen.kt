@@ -102,7 +102,7 @@ fun ProductsScreen(session: ManagerSession, onSessionError: (ApiError) -> Boolea
                 }
                 else -> {
                     val id = key.toLong()
-                    ProductDetailPane(managerViewModel(key = "product-$id") { c -> ProductDetailViewModel(repoOf(c), id, onSessionError) }, canSeeCost, notice, onClose = close, onEdit = { open("$id/edit") }, onChanged = list::refresh, openPrices = { open("price/$it") }, openLinks = { notice = null; open("links/$id") }, openRecipes = { open("recipes/$id") })
+                    ProductDetailPane(managerViewModel(key = "product-$id") { c -> ProductDetailViewModel(repoOf(c), id, outlet.id, onSessionError) }, canSeeCost, notice, onClose = close, onEdit = { open("$id/edit") }, onChanged = list::refresh, openPrices = { open("price/$it") }, openLinks = { notice = null; open("links/$id") }, openRecipes = { open("recipes/$id") })
                 }
             }
         },
@@ -223,7 +223,7 @@ private fun ProductDetailPane(vm: ProductDetailViewModel, canSeeCost: Boolean, n
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(v.variantName + if (!v.isActive) " (nonaktif)" else "", fontWeight = FontWeight.SemiBold)
-                                Muted(listOfNotNull(v.sku, v.outletStock?.let { "stok $it" }, if (canSeeCost) v.costPrice?.let { "modal ${Format.rupiah(it)}" + if (v.bomComplete) " (BOM)" else "" } else null).joinToString(" · "))
+                                Muted(listOfNotNull(v.sku, v.outletStock?.let { if (v.stockBasis == "recipe") "$it porsi" else "stok $it" }, if (canSeeCost) v.costPrice?.let { "modal ${Format.rupiah(it)}" + if (v.bomComplete) " (BOM)" else "" } else null).joinToString(" · "))
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(Format.rupiah(v.outletPrice ?: v.sellPrice), fontWeight = FontWeight.SemiBold)

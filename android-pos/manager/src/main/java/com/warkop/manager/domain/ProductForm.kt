@@ -18,15 +18,32 @@ import java.util.UUID
     val lowStockAlert: String = "",
     val trackStock: Boolean = true,
     val isActive: Boolean = true,
-    /** Stok di outlet terpilih saat formulir dibuka (atau setelah koreksi berhasil) — dasar menghitung selisih. */
+    /** Saldo FISIK di outlet terpilih saat formulir dibuka (atau setelah koreksi berhasil) — dasar menghitung selisih. */
     val originalStock: String = "",
     val currentStock: String = "",
+    /**
+     * 095 — false bila server tidak mengirim saldo (server lama / outlet ditolak). Baris itu tidak boleh dikoreksi:
+     * dasar kosong dianggap 0 dan koreksi (selisih) akan menggandakan stok. Semua bidang 095 berbawaan supaya isian
+     * SavedForm lama tetap bisa dipulihkan.
+     */
+    val stockKnown: Boolean = true,
+    /** 092 — `recipe` = stok dihitung dari bahan resep; tampil baca-saja ([recipePortions]), tidak pernah dikoreksi. */
+    val stockBasis: String = "variant",
+    /** 087 — `tracksOwnStock()` efektif dari server. */
+    val stockTracked: Boolean = true,
+    /** 093 — jumlah ditahan tab terbuka (hanya keterangan; angka dari server). */
+    val heldStock: Int = 0,
+    val recipePortions: String = "",
     /** BOM lengkap → harga modal dikunci server (409 bila diubah manual). */
     val bomComplete: Boolean = false,
     /** Foto baru yang belum diunggah (content URI); dikosongkan setelah unggah berhasil. */
     val photo: String? = null,
 ) {
     fun stockDelta(): Int = (currentStock.toIntOrNull() ?: 0) - (originalStock.toIntOrNull() ?: 0)
+
+    /** 095 — baris yang angkanya boleh dikoreksi dari formulir. Satu aturan untuk selisih, alasan wajib, dan tampilan. */
+    fun editableStock(stockSource: String): Boolean =
+        stockSource != "modifier" && isActive && stockKnown && stockBasis == "variant" && stockTracked && trackStock
 }
 
 @Serializable data class ProductForm(
@@ -59,9 +76,9 @@ import java.util.UUID
 
     /** Koreksi stok hanya untuk produk bersumber stok varian (`stock_source = modifier` → stok varian tidak dilacak). */
     fun stockDeltas(): List<Pair<VariantRow, Int>> =
-        if (stockSource == "modifier") emptyList() else variants.mapNotNull { r -> r.id?.let { r to r.stockDelta() } }.filter { it.second != 0 }
+        variants.filter { it.editableStock(stockSource) }.mapNotNull { r -> r.id?.let { r to r.stockDelta() } }.filter { it.second != 0 }
 
-    val stockChanged: Boolean get() = stockSource != "modifier" && variants.any { it.stockDelta() != 0 }
+    val stockChanged: Boolean get() = variants.any { it.editableStock(stockSource) && it.stockDelta() != 0 }
 
     /** Validasi klien yang SAMA dengan web (FD:411-440); server tetap penegak. Kunci = kunci payload/422 server. */
     fun localErrors(): Map<String, String> = buildMap {

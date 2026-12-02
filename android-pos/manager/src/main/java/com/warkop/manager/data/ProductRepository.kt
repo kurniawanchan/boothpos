@@ -33,7 +33,8 @@ class ProductRepository(
         apiCall { api().products(tab, outletIds, q?.takeIf { it.isNotBlank() }, status, page = page) }
 
     suspend fun summary(outletIds: List<Long>): ProductSummaryDto = apiCall { api().productSummary(outletIds) }
-    suspend fun detail(id: Long): ProductDetailDto = apiCall { api().product(id) }
+    /** [stockOutletId] diisi layar yang menampilkan stok (detail dan formulir Ubah, 095); tautan/resep tidak butuh. */
+    suspend fun detail(id: Long, stockOutletId: Long? = null): ProductDetailDto = apiCall { api().product(id, stockOutletId) }
     suspend fun priceHistory(id: Long, page: Int): Paged<PriceHistoryDto> = apiCall { api().priceHistory(id, page) }
 
     suspend fun reasonCodes(category: String): List<ReasonCodeDto> = apiCall { api().reasonCodes(category) }.data.filter { it.isActive }

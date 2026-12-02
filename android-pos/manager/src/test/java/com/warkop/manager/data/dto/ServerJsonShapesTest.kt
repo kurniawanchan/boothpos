@@ -30,4 +30,28 @@ class ServerJsonShapesTest {
         val d = ApiClient.json.decodeFromString(ProductDetailDto.serializer(), """{"id":1,"name":"A","prep_minutes":null}""")
         assertNull(d.prepMinutes)
     }
+
+    @Test fun `095 - detail ber-stock_outlet membawa saldo fisik, tahanan, dasar stok`() {
+        val v = ApiClient.json.decodeFromString(
+            ProductVariantDto.serializer(),
+            """{"id":1,"outlet_stock":45,"outlet_on_hand":50,"outlet_held":5,"stock_basis":"recipe","stock_tracked":false}""",
+        )
+        assertEquals(50, v.outletOnHand)
+        assertEquals(5, v.outletHeld)
+        assertEquals("recipe", v.stockBasis)
+        assertEquals(false, v.stockTracked)
+    }
+
+    @Test fun `095 - server lama tanpa bidang baru tetap terbaca dengan bawaan aman`() {
+        val v = ApiClient.json.decodeFromString(ProductVariantDto.serializer(), """{"id":1,"outlet_stock":null}""")
+        assertNull(v.outletOnHand)
+        assertEquals(0, v.outletHeld)
+        assertEquals("variant", v.stockBasis)
+        assertEquals(true, v.stockTracked)
+    }
+
+    @Test fun `095 - saldo fisik negatif atau berupa string tetap terbaca`() {
+        assertEquals(-3, ApiClient.json.decodeFromString(ProductVariantDto.serializer(), """{"id":1,"outlet_on_hand":-3}""").outletOnHand)
+        assertEquals(12, ApiClient.json.decodeFromString(ProductVariantDto.serializer(), """{"id":1,"outlet_on_hand":"12"}""").outletOnHand)
+    }
 }
