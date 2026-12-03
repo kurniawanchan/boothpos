@@ -6,6 +6,7 @@ import { categoryStationText, variantModifierText } from '../../utils/itemSummar
 import DataTable from '../ui/DataTable.vue';
 import StatusPill from '../ui/StatusPill.vue';
 import AvailabilityChips from './AvailabilityChips.vue';
+import StockSummaryCell from './StockSummaryCell.vue';
 
 /**
  * 043 (T033) — tampilan Tabel di atas DataTable: kotak pilih, Item (gambar mini + nama + "Kategori · Station"), SKU,
@@ -36,6 +37,8 @@ const columns = computed(() => [
   { key: 'sku', label: t('products.col_sku'), sortable: true },
   { key: 'variants', label: t('products.col_variants') },
   { key: 'price', label: t('products.col_price'), sortable: true },
+  // 096 — total stok tersedia (dihitung server). Tidak bisa diurutkan: pengurutan menurut stok di luar cakupan.
+  { key: 'stock', label: t('products.col_stock') },
   { key: 'availability', label: t('products.col_availability') },
   { key: 'status', label: t('products.col_status'), sortable: true },
   { key: 'actions', label: '' },
@@ -82,6 +85,9 @@ const priceOf = (row) => (row.base_price === null || row.base_price === undefine
     </template>
     <template #cell-price="{ row }">
       <div class="text-right font-semibold tabular-nums">{{ priceOf(row) }}</div>
+    </template>
+    <template #cell-stock="{ row }">
+      <div class="text-right"><StockSummaryCell :summary="row.stock_summary" /></div>
     </template>
     <template #cell-availability="{ row }"><AvailabilityChips :availability="row.availability" /></template>
     <template #cell-status="{ row }">

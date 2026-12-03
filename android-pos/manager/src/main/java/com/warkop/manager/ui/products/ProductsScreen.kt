@@ -50,6 +50,7 @@ import com.warkop.manager.data.ProductRepository
 import com.warkop.manager.data.dto.ProductDetailDto
 import com.warkop.manager.data.dto.ProductRowDto
 import com.warkop.manager.domain.Format
+import com.warkop.manager.domain.StockSummaryText
 import com.warkop.manager.ui.components.Choice
 import com.warkop.manager.ui.components.FormMessage
 import com.warkop.manager.ui.components.ListDetail
@@ -170,6 +171,11 @@ private fun ProductRow(p: ProductRowDto, onClick: () -> Unit) {
         Column(horizontalAlignment = Alignment.End) {
             Text(price(p), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text(if (soldOut) "86" else PRODUCT_STATUS[p.status] ?: p.status, style = MaterialTheme.typography.labelMedium, color = if (soldOut || p.status == "discontinued") ManagerColors.danger.fg else MaterialTheme.colorScheme.onSurfaceVariant)
+            // 096 — total stok tersedia di outlet terpilih (angka dari server).
+            StockSummaryText.of(p.stockSummary)?.let { line ->
+                Text(line.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (line.soldOut) ManagerColors.danger.fg else MaterialTheme.colorScheme.onSurfaceVariant)
+                line.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
         }
     }
 }

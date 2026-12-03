@@ -12,7 +12,9 @@ export const ROW = (id, extra = {}) => ({
   category: { id: 3, name: 'Kopi' }, station: { id: 1, name: 'Bar', source: 'category' },
   status: 'active', is_retail: false, base_price: '8000.00', price_range: { min: '8000.00', max: '8000.00' },
   variants_summary: 'Panas / Es', variant_count: 2, modifier_summary: ['Gula'],
-  availability: [{ outlet_id: null, outlet_code: null, state: 'available', reason: null }], food_cost_pct: null, quality: [], ...extra,
+  availability: [{ outlet_id: null, outlet_code: null, state: 'available', reason: null }], food_cost_pct: null, quality: [],
+  // 096 — ringkasan stok dari server (bentuk nyata contracts/api-products-stock-summary.md)
+  stock_summary: { kind: 'units', units: 12, portions: null, portions_unbounded: false, partially_untracked: false, sold_out: false }, ...extra,
 });
 export const COUNTS = { menu: 24, material: 18, semi_finished: 6, packaging: 7, retail: 4, modifier: 7 };
 export const SUMMARY = {

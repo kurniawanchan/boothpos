@@ -1695,6 +1695,16 @@ paths:
         (bahan, setengah jadi, kemasan, modifier) tidak berubah, dan kategori/status/pencarian tidak menyempitkan hitungan
         tab. Layar Produk meminta daftar TANPA header `X-Outlet-Id` dan mengirim `outlet_id[]` sendiri; server tetap
         memotongnya dengan outlet yang boleh dilihat pengguna. Biaya (`food_cost_pct`) hanya untuk pengguna dengan menu products/reports.
+        096: setiap baris katalog (hanya mode `tab`) membawa `stock_summary` (aditif; dihitung server, klien hanya menampilkan)
+        `{kind, units, portions, portions_unbounded, partially_untracked, sold_out}`. Cakupan outlet = `outlet_id[]` yang boleh
+        dilihat pengguna (tanpa `outlet_id[]` = semua yang boleh dilihat), dikurangi outlet yang tidak membawa produk itu;
+        hasilnya SATU angka gabungan. Hanya varian aktif. `kind`: `units` (varian berstok unit), `portions` (menu beresep),
+        `mixed` (keduanya), `modifier` (produk bersumber stok modifier), `untracked` (tidak dilacak, atau resep tanpa bahan
+        pembatas: `portions_unbounded` true), `none` (tanpa varian aktif). `units` = Σ outlet Σ varian stok TERSEDIA (saldo −
+        tahanan tab terbuka, aturan yang sama dengan POS); `portions` = Σ outlet dari porsi varian beresep TERTINGGI di outlet
+        itu (porsi antarvarian tidak dijumlahkan; unit dan porsi tidak pernah dijumlahkan). `partially_untracked` = ada angka
+        dan sebagian varian aktif tidak dilacak/tidak dibatasi. `sold_out` = setiap angka yang ada ≤ 0 (selalu false untuk
+        `modifier`, `untracked`, `none`).
       parameters:
         - { name: tab, in: query, schema: { type: string, enum: [menu, retail] }, description: "043 — mengaktifkan mode katalog" }
         - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "043 — nama, nama pendek, SKU, atau awalan kode" }

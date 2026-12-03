@@ -200,8 +200,16 @@ class MenuStockService
         if ($balance === null) {
             return null;
         }
-        $held = $this->ingredientHeldForRequest($request, $variantId);
+        return $this->availableFrom($balance, $this->ingredientHeldForRequest($request, $variantId));
+    }
 
+    /**
+     * 096 (research D3) — SATU aturan "stok tersedia" dari saldo fisik dan tahanan tab terbuka, dipakai payload POS
+     * (`availableStockForRequest`) DAN daftar Produk (`ProductStockSummary`), supaya angka daftar sama dengan POS dan layar
+     * Stok. Tanpa tahanan: saldo apa adanya (perilaku lama). Dengan tahanan: tidak pernah di bawah 0.
+     */
+    public function availableFrom(int $balance, int $held): int
+    {
         return $held === 0 ? $balance : max(0, $balance - $held);
     }
 

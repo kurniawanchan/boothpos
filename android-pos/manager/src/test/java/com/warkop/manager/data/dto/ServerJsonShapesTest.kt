@@ -50,6 +50,28 @@ class ServerJsonShapesTest {
         assertEquals(true, v.stockTracked)
     }
 
+    @Test fun `096 - baris daftar membawa stock_summary dari server`() {
+        // Keluaran ProductCatalogQuery di DB dev (LIVE, 2026-12-03), disingkat; `stock_summary` persis.
+        val json = """{"data":[
+            {"id":676,"code":"KOP0001","name":"Kopi Susu","status":"active","base_price":"18000.00","variants_summary":"Panas / Es","variant_count":2,
+             "availability":[{"outlet_id":9,"outlet_code":"WJM3","outlet_name":"WJM3","state":"available","reason":null}],"quality":[],
+             "stock_summary":{"kind":"units","units":100,"portions":null,"portions_unbounded":false,"partially_untracked":false,"sold_out":false}},
+            {"id":682,"name":"Nasi Goreng","status":"active",
+             "stock_summary":{"kind":"portions","units":null,"portions":0,"portions_unbounded":false,"partially_untracked":false,"sold_out":true}}],
+            "meta":{"current_page":1,"per_page":15,"total":2,"last_page":1},"counts":{"menu":2,"retail":0}}"""
+        val page = ApiClient.json.decodeFromString(ProductPage.serializer(), json)
+        assertEquals(100, page.data[0].stockSummary?.units)
+        assertEquals("units", page.data[0].stockSummary?.kind)
+        assertNull(page.data[1].stockSummary?.units)
+        assertEquals(0, page.data[1].stockSummary?.portions)
+        assertEquals(true, page.data[1].stockSummary?.soldOut)
+    }
+
+    @Test fun `096 - server lama tanpa stock_summary tetap terbaca`() {
+        val row = ApiClient.json.decodeFromString(ProductRowDto.serializer(), """{"id":1,"name":"A"}""")
+        assertNull(row.stockSummary)
+    }
+
     @Test fun `095 - saldo fisik negatif atau berupa string tetap terbaca`() {
         assertEquals(-3, ApiClient.json.decodeFromString(ProductVariantDto.serializer(), """{"id":1,"outlet_on_hand":-3}""").outletOnHand)
         assertEquals(12, ApiClient.json.decodeFromString(ProductVariantDto.serializer(), """{"id":1,"outlet_on_hand":"12"}""").outletOnHand)
