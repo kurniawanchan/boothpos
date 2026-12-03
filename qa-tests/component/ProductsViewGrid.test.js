@@ -62,6 +62,7 @@ describe('ProductsView — grid (043)', () => {
     expect(within(first).getByText(/Rp\s?8\.000/)).toBeInTheDocument();
     expect(within(first).getByText('Varian Panas / Es')).toBeInTheDocument();
     expect(within(first).getByTestId('availability-chip')).toHaveTextContent('Ada');
+    expect(within(first).getByTestId('stock-summary')).toHaveTextContent(/^12$/);   // 096 — sama dengan baris tabel
 
     expect(within(second).getByText('Draft')).toBeInTheDocument();
     expect(within(second).getByText('Tanpa varian')).toBeInTheDocument();

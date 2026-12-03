@@ -5,6 +5,7 @@ import { formatIDR } from '../../utils/formatters';
 import { cardLine } from '../../utils/itemSummary';
 import StatusPill from '../ui/StatusPill.vue';
 import AvailabilityChips from './AvailabilityChips.vue';
+import StockSummaryCell from './StockSummaryCell.vue';
 
 /**
  * 043 (T033) — satu kartu item pada tampilan Grid: foto (atau penanda tempat), lencana status di kanan atas, nama,
@@ -41,7 +42,10 @@ const price = computed(() => (props.item.base_price === null || props.item.base_
       </div>
       <div class="flex flex-col gap-1 px-3.5 pt-3">
         <span class="line-clamp-2 text-[14px] font-bold leading-snug">{{ item.name }}</span>
-        <span class="text-[13px] font-semibold tabular-nums text-muted-5">{{ price }}</span>
+        <span class="flex items-center justify-between gap-2">
+          <span class="text-[13px] font-semibold tabular-nums text-muted-5">{{ price }}</span>
+          <StockSummaryCell :summary="item.stock_summary" compact class="text-[12.5px]" />
+        </span>
         <span class="truncate text-[12px] text-muted" :title="cardLine(item, t)">{{ cardLine(item, t) }}</span>
       </div>
     </RouterLink>

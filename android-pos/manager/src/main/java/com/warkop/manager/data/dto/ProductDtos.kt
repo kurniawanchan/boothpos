@@ -37,6 +37,18 @@ import kotlinx.serialization.Serializable
     @SerialName("variant_count") val variantCount: Int = 0,
     val availability: List<AvailabilityDto> = emptyList(),
     val quality: List<String> = emptyList(),
+    // 096 — ringkasan stok dihitung server (ProductStockSummary); null = server lama.
+    @SerialName("stock_summary") val stockSummary: StockSummaryDto? = null,
+)
+
+/** 096 — contracts/api-products-stock-summary.md. Aplikasi hanya menampilkan; tidak menghitung angka. */
+@Serializable data class StockSummaryDto(
+    val kind: String = "none",
+    @Serializable(with = FlexIntSerializer::class) val units: Int? = null,
+    @Serializable(with = FlexIntSerializer::class) val portions: Int? = null,
+    @SerialName("portions_unbounded") val portionsUnbounded: Boolean = false,
+    @SerialName("partially_untracked") val partiallyUntracked: Boolean = false,
+    @SerialName("sold_out") val soldOut: Boolean = false,
 )
 
 @Serializable data class TabCounts(val menu: Int = 0, val retail: Int = 0)

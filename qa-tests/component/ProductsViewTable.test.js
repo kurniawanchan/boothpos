@@ -38,16 +38,17 @@ describe('ProductsView — table (043)', () => {
     listCategories.mockResolvedValue({ data: [{ id: 3, name: 'Kopi', code: 'KP' }] });
   });
 
-  it('renders the design columns: item, SKU, variants · modifiers, base price, availability, status', async () => {
+  it('renders the design columns: item, SKU, variants · modifiers, base price, stock (096), availability, status', async () => {
     await renderProducts({ url: '/products?view=table' });
     await screen.findByText('Item 1');
 
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent.trim());
-    expect(headers.slice(1, 7)).toEqual(['Item', 'SKU', 'Varian · modifier', 'Harga dasar', 'Ketersediaan', 'Status']);
+    expect(headers.slice(1, 8)).toEqual(['Item', 'SKU', 'Varian · modifier', 'Harga dasar', 'Stok', 'Ketersediaan', 'Status']);
     expect(screen.getAllByRole('checkbox').length).toBe(3); // kepala + dua baris
 
     const row = screen.getByText('Item 1').closest('tr');
     expect(within(row).getByText('Kopi · Bar')).toBeInTheDocument();
+    expect(within(row).getByTestId('stock-summary')).toHaveTextContent(/^12$/);
     expect(within(row).getByText('KOP-001')).toBeInTheDocument();
     expect(within(row).getByText('Panas / Es · Gula')).toBeInTheDocument();
     expect(within(row).getByText(/Rp\s?8\.000/)).toBeInTheDocument();

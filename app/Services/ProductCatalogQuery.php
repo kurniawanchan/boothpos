@@ -46,7 +46,9 @@ class ProductCatalogQuery
         $this->applySort($query, (string) ($f['sort'] ?? 'name'));
 
         $paginator = $query->paginate((int) ($f['per_page'] ?? 15), ['products.*'], 'page', (int) ($f['page'] ?? 1));
-        $paginator->setCollection($this->present($paginator->getCollection(), $user));
+        // 096 — cakupan stok = outlet daftar yang sama (permintaan hanya menyempitkan); tanpa filter = semua yang boleh dilihat.
+        $stockOutlets = $this->requestedOutletIds($f) ?? app(OutletContext::class)->effectiveIds();
+        $paginator->setCollection($this->present($paginator->getCollection(), $user, $stockOutlets));
 
         return $paginator;
     }
@@ -149,7 +151,7 @@ class ProductCatalogQuery
     {
         return $this->filtered($f)->with([
             'category:id,name,station_id', 'category.station:id,name', 'station:id,name',
-            'variants:id,product_id,sku,variant_name,sell_price,cost_price,is_active',
+            'variants:id,product_id,sku,variant_name,sell_price,cost_price,is_active,track_stock',
             'modifierGroups:id,name', 'category.modifierGroups:id,name', 'excludedModifierGroups:id',
             'availabilityMarks' => fn ($m) => $m->active()->with('reason:id,code,label_id,label_en'),
             // 045 Stage 3 — hanya pasangan yang TIDAK dibawa yang perlu dimuat (tanpa baris = dibawa).
@@ -280,12 +282,17 @@ class ProductCatalogQuery
 
     // --- bentuk baris -----------------------------------------------------------------------------
 
-    /** @param Collection<int,Product> $products */
-    private function present(Collection $products, User $user): Collection
+    /**
+     * @param  Collection<int,Product>  $products
+     * @param  list<int>  $stockOutlets  cakupan outlet untuk `stock_summary` (096)
+     */
+    private function present(Collection $products, User $user, array $stockOutlets): Collection
     {
         $mayCost = $user->canAccessMenu('products') || $user->canAccessMenu('reports');
+        // 096 — dihitung SEKALI untuk seluruh halaman (jumlah kueri tetap terhadap baris), bukan per baris.
+        $stock = app(ProductStockSummary::class)->forProducts($products, $stockOutlets);
 
-        return $products->map(function (Product $p) use ($mayCost) {
+        return $products->map(function (Product $p) use ($mayCost, $stock) {
             $variants = $p->variants;
             $active = $variants->where('is_active', true);
             $priced = $active->isNotEmpty() ? $active : $variants;
@@ -332,6 +339,7 @@ class ProductCatalogQuery
                 'availability' => $this->availabilityFor($p, $mark),
                 'food_cost_pct' => $foodCost,
                 'quality' => $flags,
+                'stock_summary' => $stock[$p->id],
             ];
         })->values();
     }
